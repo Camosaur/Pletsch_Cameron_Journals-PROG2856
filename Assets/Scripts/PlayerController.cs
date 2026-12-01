@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 
 public class PlayerController : MonoBehaviour
 {
-    
+
 
     Rigidbody2D rb;
 
@@ -21,15 +21,18 @@ public class PlayerController : MonoBehaviour
     public AnimationCurve walkAcceleration;
 
     //Jumping variables
-    public AnimationCurve jumpAcceleration; //How the acceleration will change during the jump
-
-    public float jumpTime; //The amount of time since the player started their jump
 
     public float apexTime; //The time of the apex of jumpHeight
 
     public float apexHeight = 3; //The height the player should reach at apexTime
 
     Coroutine jump;
+
+    public float terminalVelocity;
+
+    public bool canJump = true;
+    public float coyoteTime = 1;
+    public float coyoteClock = 0;
 
 
 
@@ -41,23 +44,25 @@ public class PlayerController : MonoBehaviour
     void Start()
     {
         rb = GetComponent<Rigidbody2D>();
+
+        StartCoroutine(coyoteTimeTimer());
     }
 
     void Update()
     {
 
         MovementUpdate();
-        
+
     }
 
     private void MovementUpdate()
     {
 
-    //--Horizontal Movement
+        //--Horizontal Movement
 
-       //Count the timer up or down depending on weather the player is inputting or not 
-       if(isWalkInputing)
-        { 
+        //Count the timer up or down depending on weather the player is inputting or not 
+        if (isWalkInputing)
+        {
             timeSinceInput += Time.deltaTime;
         }
         else
@@ -66,7 +71,7 @@ public class PlayerController : MonoBehaviour
         }
 
         //Update the velocity using my acceleration curve with TimeSinceInput as the independant variable
-        if (isFacingLeft) 
+        if (isFacingLeft)
         {
             rb.linearVelocityX = walkAcceleration.Evaluate(timeSinceInput) * -maxSpeed;
 
@@ -74,24 +79,6 @@ public class PlayerController : MonoBehaviour
         else
         {
             rb.linearVelocityX = walkAcceleration.Evaluate(timeSinceInput) * maxSpeed;
-        }
-
-        //--Vertical movement
-
-        //Disable the gravity if the player is accelerating upward
-        if (jumpTime != 0)
-        {
-
-            rb.gravityScale = 0;
-
-            //Accelerate upward
-            rb.linearVelocityY = jumpAcceleration.Evaluate(timeSinceInput) * apexHeight;
-
-        }
-        else {
-
-            rb.gravityScale = 1;
-        
         }
 
 
@@ -107,7 +94,7 @@ public class PlayerController : MonoBehaviour
         if (context.started)
         {
             isWalkInputing = true;
-            
+
             //Also reset the input timer
             timeSinceInput = 0;
 
@@ -122,7 +109,7 @@ public class PlayerController : MonoBehaviour
 
 
         //Take input direction and store it locally
-        Vector2 inputDir = new Vector2 (context.ReadValue<Vector2>().x, 0);
+        Vector2 inputDir = new Vector2(context.ReadValue<Vector2>().x, 0);
 
         //Determine which direction the player now faces
         if (inputDir.x > 0)
@@ -142,7 +129,7 @@ public class PlayerController : MonoBehaviour
     }
     public bool IsGrounded()
     {
-        
+
         return rb.Cast(Vector2.down, new RaycastHit2D[1], 0.1f) > 0;
     }
 
@@ -152,33 +139,41 @@ public class PlayerController : MonoBehaviour
         {
             return FacingDirection.left;
         }
-        else 
-        { 
-            return FacingDirection.right; 
+        else
+        {
+            return FacingDirection.right;
         }
     }
     #endregion
 
     #region Jumping
 
-    public void jumpInput(InputAction.CallbackContext context) {
+    public void jumpInput(InputAction.CallbackContext context)
+    {
 
-        //If the hero is grounded and not already jumping
-        if (IsGrounded()) {
+        //If the hero is grounded
+        if (canJump)
+        {
+            coyoteClock = coyoteTime;
             jump = StartCoroutine(JumpTimer(context));
         }
 
     }
 
-    IEnumerator JumpTimer(InputAction.CallbackContext context) {
+    IEnumerator JumpTimer(InputAction.CallbackContext context)
+    {
 
-        while (jumpTime <= 0.6f) {
+        //Set gravity to 0
+        rb.gravityScale = 6;
 
-            //End the jump early if the player releases the buttom before a certain point in the ascent
-            if (context.canceled && jumpTime < apexTime / 2)
-            {
-                jumpTime = apexTime;
-            }
+        //Start the junp!
+        rb.linearVelocityY = 15;
+
+        //Declare the timer
+        float jumpTime = 0;
+
+        while (jumpTime <= 0.4)
+        {
 
             //Increase the jump timer
             jumpTime += Time.deltaTime;
@@ -188,10 +183,51 @@ public class PlayerController : MonoBehaviour
 
         }
 
-        //Reset jump timer
-        jumpTime = 0;
+        //Set falling gravity
+        rb.gravityScale = 10;
+
+        while (!IsGrounded())
+        {
+
+            //Cap linear velocity
+            if (rb.linearVelocityY > terminalVelocity)
+            {
+                rb.linearVelocityY = terminalVelocity;
+            }
+            yield return null;
+        }
+
+        //Reset gravity
+        rb.gravityScale = 1;
 
     }
 
+    IEnumerator coyoteTimeTimer()
+    {
+
+        while (true)
+        {
+
+            if (IsGrounded())
+            {
+                canJump = true;
+                coyoteClock = 0;
+            }
+            else {
+                coyoteClock += Time.deltaTime;
+            }
+
+            if (coyoteClock >= coyoteTime) {
+
+                canJump = false;
+
+            }
+
+                
+
+            yield return null;
+        }
+
     #endregion
+    }
 }
