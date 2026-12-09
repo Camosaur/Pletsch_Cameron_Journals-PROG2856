@@ -5,229 +5,168 @@ using UnityEngine.InputSystem;
 
 public class PlayerController : MonoBehaviour
 {
-
-
-    Rigidbody2D rb;
-
-    bool isFacingLeft = false;
-
-
-    public float maxSpeed = 2;
-
-    bool isWalkInputing = false;
-    float timeSinceInput = 0;
-
-    //Velocity Curve
-    public AnimationCurve walkAcceleration;
-
-    //Jumping variables
-
-    public float apexTime; //The time of the apex of jumpHeight
-
-    public float apexHeight = 3; //The height the player should reach at apexTime
-
-    Coroutine jump;
-
-    public float terminalVelocity;
-
-    public bool canJump = true;
-    public float coyoteTime = 1;
-    public float coyoteClock = 0;
-
-
+    // Debug.DrawRay(transform.position, Vector3.down * 1f, Color.red);
 
     public enum FacingDirection
     {
         left, right
     }
 
+    [Header("References")]
+    public Rigidbody2D body2D;
+
+    [Header("Horizontal")]
+    public float maxSpeed = 5f;
+    public float accelerationTime = 0.25f;
+    public float decelerationTime = 0.15f;
+
+    [Header("Vertical")]
+    public float apexHeight = 3f;
+    public float apexTime = 0.5f;
+
+    [Header("Ground Checking")]
+    public Vector2 groundCheckOffset = new(0f, -0.65f);
+    public Vector2 groundCheckSize = new(0.5f, 0.1f);
+    public LayerMask groundCheckMask;
+
+    private float acceleration;
+    private float deceleration;
+
+    private float gravity;
+    private float jumpVelocity;
+    private float terminalVelocity;
+
+    private Vector2 velocity;
+
+    private bool isGrounded = false;
+    private bool isJumping = false;
+
+    private FacingDirection facingDirection = FacingDirection.right;
+
+    private Keyboard keyboard;
+
+
+    //Float feature
+    private float floatGravMod = 1;
+    public float floatingGravityMod = 0.1f;
+
+    private float floatSMod = 1;
+    public float floatingSpeedMod = 1.5f;
+
     void Start()
     {
-        rb = GetComponent<Rigidbody2D>();
+        body2D.gravityScale = 0;
 
-        StartCoroutine(coyoteTimeTimer());
+        acceleration = maxSpeed / accelerationTime;
+        deceleration = maxSpeed / decelerationTime;
+
+        gravity = -2 * apexHeight / Mathf.Pow(apexTime, 2);
+        jumpVelocity = 2 * apexHeight / apexTime;
+        terminalVelocity = gravity;
+
+        keyboard = Keyboard.current;
     }
 
     void Update()
     {
+        CheckForGround();
 
-        MovementUpdate();
+        Vector2 playerInput = new();
 
+        if (keyboard.aKey.isPressed)
+        {
+            playerInput.x += -1;
+            facingDirection = FacingDirection.left;
+        }
+
+        if (keyboard.dKey.isPressed)
+        {
+            playerInput.x += 1;
+            facingDirection = FacingDirection.right;
+        }
+
+        if (keyboard.spaceKey.wasPressedThisFrame && isGrounded)
+        {
+            isJumping = true;
+        }
+
+        if (keyboard.spaceKey.isPressed && !isGrounded)
+        {
+            floatGravMod = floatingGravityMod;
+            floatSMod = floatingSpeedMod;
+        }
+        else {
+            floatGravMod = 1;
+            floatSMod = 1;
+        }
+
+        if (keyboard.sKey.isPressed) {
+            floatSMod = 2;
+        }
+
+        MovementUpdate(playerInput);
     }
 
-    private void MovementUpdate()
+    private void MovementUpdate(Vector2 playerInput)
     {
-
-        //--Horizontal Movement
-
-        //Count the timer up or down depending on weather the player is inputting or not 
-        if (isWalkInputing)
+        if (playerInput.x != 0)
         {
-            timeSinceInput += Time.deltaTime;
+            velocity.x += acceleration * playerInput.x * Time.deltaTime;
+            velocity.x = Mathf.Clamp(velocity.x, -maxSpeed*floatSMod, maxSpeed*floatSMod);
         }
         else
         {
-            timeSinceInput -= Time.deltaTime;
+            velocity.x = Mathf.MoveTowards(velocity.x, 0, deceleration * Time.deltaTime);
         }
+    }
 
-        //Update the velocity using my acceleration curve with TimeSinceInput as the independant variable
-        if (isFacingLeft)
+    private void FixedUpdate()
+    {
+        if (!isGrounded)
         {
-            rb.linearVelocityX = walkAcceleration.Evaluate(timeSinceInput) * -maxSpeed;
-
+            velocity.y += gravity * Time.fixedDeltaTime;
+            velocity.y = Mathf.Clamp(velocity.y, terminalVelocity*floatGravMod, velocity.y);
         }
         else
         {
-            rb.linearVelocityX = walkAcceleration.Evaluate(timeSinceInput) * maxSpeed;
+            velocity.y = 0;
         }
 
+        if (isJumping)
+        {
+            velocity.y = jumpVelocity;
+            isJumping = false;
+        }
 
-
+        body2D.linearVelocity = velocity;
     }
 
-    #region Walking
-    public void walkInput(InputAction.CallbackContext context)
+    private void CheckForGround()
     {
-
-
-        //Save weather the player is currently inputing
-        if (context.started)
-        {
-            isWalkInputing = true;
-
-            //Also reset the input timer
-            timeSinceInput = 0;
-
-        }
-        else if (context.canceled)
-        {
-            isWalkInputing = false;
-
-            //Cap the input timer
-            timeSinceInput = 0.2f;
-        }
-
-
-        //Take input direction and store it locally
-        Vector2 inputDir = new Vector2(context.ReadValue<Vector2>().x, 0);
-
-        //Determine which direction the player now faces
-        if (inputDir.x > 0)
-        {
-            isFacingLeft = false;
-        }
-        else if (inputDir.x < 0)
-        {
-            isFacingLeft = true;
-        }
-
+        isGrounded = Physics2D.OverlapBox(
+            transform.position + (Vector3)groundCheckOffset,
+            groundCheckSize,
+            0,
+            groundCheckMask);
     }
 
     public bool IsWalking()
     {
-        return Mathf.Abs(rb.linearVelocityX) > 0;
+        return velocity.x != 0;
     }
+
     public bool IsGrounded()
     {
-
-        return rb.Cast(Vector2.down, new RaycastHit2D[1], 0.1f) > 0;
+        return isGrounded;
     }
 
     public FacingDirection GetFacingDirection()
     {
-        if (isFacingLeft)
-        {
-            return FacingDirection.left;
-        }
-        else
-        {
-            return FacingDirection.right;
-        }
-    }
-    #endregion
-
-    #region Jumping
-
-    public void jumpInput(InputAction.CallbackContext context)
-    {
-
-        //If the hero is grounded
-        if (canJump)
-        {
-            coyoteClock = coyoteTime;
-            jump = StartCoroutine(JumpTimer(context));
-        }
-
+        return facingDirection;
     }
 
-    IEnumerator JumpTimer(InputAction.CallbackContext context)
+    public void OnDrawGizmos()
     {
-
-        //Set gravity to 0
-        rb.gravityScale = 6;
-
-        //Start the junp!
-        rb.linearVelocityY = 15;
-
-        //Declare the timer
-        float jumpTime = 0;
-
-        while (jumpTime <= 0.4)
-        {
-
-            //Increase the jump timer
-            jumpTime += Time.deltaTime;
-
-            //Wait for a frame
-            yield return null;
-
-        }
-
-        //Set falling gravity
-        rb.gravityScale = 10;
-
-        while (!IsGrounded())
-        {
-
-            //Cap linear velocity
-            if (rb.linearVelocityY > terminalVelocity)
-            {
-                rb.linearVelocityY = terminalVelocity;
-            }
-            yield return null;
-        }
-
-        //Reset gravity
-        rb.gravityScale = 1;
-
-    }
-
-    IEnumerator coyoteTimeTimer()
-    {
-
-        while (true)
-        {
-
-            if (IsGrounded())
-            {
-                canJump = true;
-                coyoteClock = 0;
-            }
-            else {
-                coyoteClock += Time.deltaTime;
-            }
-
-            if (coyoteClock >= coyoteTime) {
-
-                canJump = false;
-
-            }
-
-                
-
-            yield return null;
-        }
-
-    #endregion
+        Gizmos.DrawWireCube(transform.position + (Vector3)groundCheckOffset, groundCheckSize);
     }
 }
