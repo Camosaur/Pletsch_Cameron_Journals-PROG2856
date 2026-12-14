@@ -57,6 +57,9 @@ public class PlayerController : MonoBehaviour
     private float floatSMod = 1;
     public float floatingSpeedMod = 1.5f;
 
+    //Dash Feature
+    public bool isDashing = false;
+
     void Start()
     {
         body2D.gravityScale = 0;
@@ -95,6 +98,14 @@ public class PlayerController : MonoBehaviour
             isJumping = true;
         }
 
+        //Dash
+        if (keyboard.sKey.wasPressedThisFrame && velocity.x != 0)
+        {
+            isDashing = true;
+        }
+
+
+        //Float
         if (keyboard.spaceKey.isPressed && !isGrounded)
         {
             floatGravMod = floatingGravityMod;
@@ -155,6 +166,12 @@ public class PlayerController : MonoBehaviour
         {
             velocity.y = jumpVelocity;
             isJumping = false;
+        }
+
+        if (isDashing)
+        {
+            velocity.x += 100 * Mathf.Sign(velocity.x);
+            isDashing = false;
         }
 
         body2D.linearVelocity = velocity;
