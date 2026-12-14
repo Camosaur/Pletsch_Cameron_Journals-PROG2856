@@ -47,6 +47,10 @@ public class PlayerController : MonoBehaviour
 
 
     //Float feature
+    public bool isFloating = false;
+    public bool isInWind = false;
+
+    public LayerMask windCheckMask;
     private float floatGravMod = 1;
     public float floatingGravityMod = 0.1f;
 
@@ -70,6 +74,7 @@ public class PlayerController : MonoBehaviour
     void Update()
     {
         CheckForGround();
+        CheckForWind();
 
         Vector2 playerInput = new();
 
@@ -94,10 +99,12 @@ public class PlayerController : MonoBehaviour
         {
             floatGravMod = floatingGravityMod;
             floatSMod = floatingSpeedMod;
+            isFloating = true;
         }
         else {
             floatGravMod = 1;
             floatSMod = 1;
+            isFloating = false;
         }
 
         if (keyboard.sKey.isPressed) {
@@ -124,8 +131,20 @@ public class PlayerController : MonoBehaviour
     {
         if (!isGrounded)
         {
-            velocity.y += gravity * Time.fixedDeltaTime;
-            velocity.y = Mathf.Clamp(velocity.y, terminalVelocity*floatGravMod, velocity.y);
+
+            if (isFloating && isInWind) 
+            {
+
+                velocity.y += gravity/2 * Time.fixedDeltaTime *-1;
+
+            }
+            else
+            {
+                velocity.y += gravity * Time.fixedDeltaTime;
+            }
+
+            velocity.y = Mathf.Clamp(velocity.y, terminalVelocity * floatGravMod, terminalVelocity* -1);
+
         }
         else
         {
@@ -148,6 +167,15 @@ public class PlayerController : MonoBehaviour
             groundCheckSize,
             0,
             groundCheckMask);
+    }
+
+    private void CheckForWind()
+    {
+        isInWind = Physics2D.OverlapBox(
+            transform.position + (Vector3)groundCheckOffset,
+            groundCheckSize,
+            0,
+            windCheckMask);
     }
 
     public bool IsWalking()
