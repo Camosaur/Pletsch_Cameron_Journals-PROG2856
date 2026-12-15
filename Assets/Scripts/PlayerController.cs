@@ -104,11 +104,11 @@ public class PlayerController : MonoBehaviour
         {
             if (facingDirection == FacingDirection.right)
             {
-                dashCoroutine = StartCoroutine(dash(15, 0.1f));
+                dashCoroutine = StartCoroutine(dash(15, 0.2f));
             }
             else if (facingDirection == FacingDirection.left)
             {
-                dashCoroutine = StartCoroutine(dash(-15, 0.1f));
+                dashCoroutine = StartCoroutine(dash(-15, 0.2f));
             }
         }
 
@@ -156,7 +156,7 @@ public class PlayerController : MonoBehaviour
     {
         if (!isGrounded)
         {
-
+            //Wind
             if (isFloating && isInWind) 
             {
 
