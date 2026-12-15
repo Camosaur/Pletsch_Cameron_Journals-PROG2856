@@ -59,6 +59,7 @@ public class PlayerController : MonoBehaviour
 
     //Dash Feature
     public bool isDashing = false;
+    public Coroutine dashCoroutine = null;
 
     void Start()
     {
@@ -99,9 +100,16 @@ public class PlayerController : MonoBehaviour
         }
 
         //Dash
-        if (keyboard.sKey.wasPressedThisFrame && velocity.x != 0)
+        if (keyboard.sKey.wasPressedThisFrame && dashCoroutine == null)
         {
-            isDashing = true;
+            if (facingDirection == FacingDirection.right)
+            {
+                dashCoroutine = StartCoroutine(dash(15, 0.1f));
+            }
+            else if (facingDirection == FacingDirection.left)
+            {
+                dashCoroutine = StartCoroutine(dash(-15, 0.1f));
+            }
         }
 
 
@@ -127,15 +135,21 @@ public class PlayerController : MonoBehaviour
 
     private void MovementUpdate(Vector2 playerInput)
     {
+        if (isDashing) {
+            return;
+        }
+
         if (playerInput.x != 0)
         {
             velocity.x += acceleration * playerInput.x * Time.deltaTime;
-            velocity.x = Mathf.Clamp(velocity.x, -maxSpeed*floatSMod, maxSpeed*floatSMod);
+            velocity.x = Mathf.Clamp(velocity.x, -maxSpeed * floatSMod, maxSpeed * floatSMod);
         }
         else
         {
             velocity.x = Mathf.MoveTowards(velocity.x, 0, deceleration * Time.deltaTime);
+            
         }
+
     }
 
     private void FixedUpdate()
@@ -168,11 +182,6 @@ public class PlayerController : MonoBehaviour
             isJumping = false;
         }
 
-        if (isDashing)
-        {
-            velocity.x += 100 * Mathf.Sign(velocity.x);
-            isDashing = false;
-        }
 
         body2D.linearVelocity = velocity;
     }
@@ -213,5 +222,20 @@ public class PlayerController : MonoBehaviour
     public void OnDrawGizmos()
     {
         Gizmos.DrawWireCube(transform.position + (Vector3)groundCheckOffset, groundCheckSize);
+    }
+
+    IEnumerator dash(int xVelocity, float time) {
+
+        isDashing = true;
+        velocity.x = xVelocity;
+
+        yield return new WaitForSeconds(time);
+        
+
+        isDashing = false;
+
+        yield return new WaitForSeconds(0.4f);
+        dashCoroutine = null;
+
     }
 }
